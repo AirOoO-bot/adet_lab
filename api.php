@@ -1,13 +1,10 @@
 <?php
-header("Content-Type: application/json");
-
-/* ✅ CORS FIX */
 header("Access-Control-Allow-Origin: http://localhost:8000");
 header("Access-Control-Allow-Headers: Content-Type");
 header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
 header("Content-Type: application/json");
 
-// IMPORTANT: handle preflight request
+//  handle preflight request
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
     exit;
@@ -17,16 +14,13 @@ require "db.php";
 $method = $_SERVER['REQUEST_METHOD'];
 $path = $_GET['action'] ?? '';
 
-// ✅ SAFE INPUT (POST only)
 $input = [];
 
 if ($method === "POST") {
     $input = json_decode(file_get_contents("php://input"), true) ?? [];
 }
 
-/* =========================
-   REGISTER
-========================= */
+// register
 if ($path === "register" && $method === "POST") {
 
     if (!isset($input['name'], $input['email'], $input['password'])) {
@@ -73,10 +67,7 @@ elseif ($path === "login" && $method === "POST") {
 
     exit;
 }
-
-/* =========================
-   ADD NOTE
-========================= */
+// add notes
 elseif ($path === "add_note" && $method === "POST") {
 
     if (!isset($input['user_id'], $input['title'], $input['content'])) {
@@ -96,9 +87,7 @@ elseif ($path === "add_note" && $method === "POST") {
     exit;
 }
 
-/* =========================
-   GET NOTES
-========================= */
+//get notes
 elseif ($path === "get_notes" && $method === "GET") {
 
     $user_id = $_GET['user_id'] ?? null;
@@ -116,8 +105,23 @@ elseif ($path === "get_notes" && $method === "GET") {
     exit;
 }
 
-/* =========================
-   INVALID
-========================= */
+// delete note
+elseif ($path === "delete_note" && $method === "DELETE") {
+    $note_id = $_GET['note_id'] ?? null;
+
+    if (!$note_id) {
+        http_response_code(400);
+        echo json_encode(["error" => "note_id required"]);
+        exit;
+    }
+
+    $stmt = $pdo->prepare("DELETE FROM Notes WHERE note_id = ?");
+    $stmt->execute([$note_id]);
+
+    echo json_encode(["message" => "Note deleted successfully"]);
+    exit;
+}
+
+//invalid
 http_response_code(404);
 echo json_encode(["error" => "Invalid endpoint"]);
