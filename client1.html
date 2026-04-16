@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notes API App</title>
+
+    <style>
+        :root {
+            --primary: #4ae287;
+            --primary-hover: #bd3535;
+            --bg: #f4f7f6;
+            --error: #f8d7da;
+            --success: #d4edda;
+            --border: #ced4da;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg);
+            display: flex;
+            justify-content: center;
+            padding: 40px 20px;
+            margin: 0;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 400px;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        h2, h3 { color: #333; margin-top: 0; }
+
+        /* Improved Input UI */
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-sizing: border-box; /* Fixes padding width issues */
+            font-size: 14px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            outline: none;
+        }
+
+        input:focus, textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.2);
+        }
+
+        textarea { resize: vertical; min-height: 80px; }
+
+        /* Buttons */
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        button:hover { background: var(--primary-hover); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--primary);
+            border: 1px solid var(--primary);
+            margin-top: 15px;
+        }
+
+        .btn-outline:hover {
+            background: #f0f7ff;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            margin-top: 20px;
+        }
+        .btn-danger:hover { background: #c0392b; }
+
+        .hidden { display: none; }
+
+        .card {
+            background: #fff;
+            border: 1px solid #eee;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+        }
+
+        #msg {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            text-align: center;
+            min-height: 20px;
+        }
+
+        .success { background: var(--success); color: #155724; }
+        .error { background: var(--error); color: #721c24; }
+
+        .toggle-link {
+            display: block;
+            text-align: center;
+            margin-top: 15px;
+            font-size: 14px;
+            color: var(--primary);
+            text-decoration: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div id="authHeader">
+        <h2>Welcome</h2>
+    </div>
+
+    <div id="loginBox">
+        <input id="loginEmail" type="email" placeholder="Email Address">
+        <input id="loginPassword" type="password" placeholder="Password">
+        <button onclick="login()">Sign In</button>
+        <span class="toggle-link" onclick="toggle()">Don't have an account? Register</span>
+    </div>
+
+    <div id="registerBox" class="hidden">
+        <input id="regName" placeholder="Full Name">
+        <input id="regEmail" type="email" placeholder="Email Address">
+        <input id="regPassword" type="password" placeholder="Password">
+        <button onclick="register()">Create Account</button>
+        <span class="toggle-link" onclick="toggle()">Already have an account? Login</span>
+    </div>
+
+    <div id="notesBox" class="hidden">
+        <h3>Your Notes</h3>
+        <input id="noteTitle" placeholder="Note Title">
+        <textarea id="noteContent" placeholder="Write something..."></textarea>
+
+        <button onclick="addNote()">Save Note</button>
+        <button class="btn-outline" onclick="loadNotes()">Refresh List</button>
+
+        <div id="notesList"></div>
+        
+        <button class="btn-danger" onclick="logout()">Logout</button>
+    </div>
+
+    <div id="msg" class="hidden"></div>
+
+</div>
+
+<script>
+    const BASE = "http://localhost:8000/api.php";
+    const msgBox = document.getElementById("msg");
+    const loginBox = document.getElementById("loginBox");
+    const registerBox = document.getElementById("registerBox");
+    const notesBox = document.getElementById("notesBox");
+    const notesList = document.getElementById("notesList");
+
+    function show(msg, type="success") {
+        msgBox.innerText = msg;
+        msgBox.className = type;
+        msgBox.classList.remove("hidden");
+        // Hide message after 4 seconds
+        setTimeout(() => msgBox.classList.add("hidden"), 4000);
+    }
+
+    function toggle() {
+        loginBox.classList.toggle("hidden");
+        registerBox.classList.toggle("hidden");
+        msgBox.classList.add("hidden");
+    }
+
+    async function login() {
+        const res = await fetch(`${BASE}?action=login`, {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({
+                email: loginEmail.value,
+                password: loginPassword.value
+            })
+        });
+
+        const data = await res.json();
+
+        if (data.user_id) {
+            sessionStorage.setItem("user_id", data.user_id);
+            loginBox.classList.add("hidden");
+            registerBox.classList.add("hidden");
+            notesBox.classList.remove("hidden");
+            document.getElementById("authHeader").classList.add("hidden");
+            show("Login successful!");
+            loadNotes();
+        } else {
+            show(data.error || "Login failed", "error");
+        }
+    }
+
+    async function register() {
+        const res = await fetch(`${BASE}?action=register`, {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({
+                name: regName.value,
+                email: regEmail.value,
+                password: regPassword.value
+            })
+        });
+
+        const data = await res.json();
+
+        if (data.message) {
+            show(data.message, "success");
+            toggle(); // Switch back to login
+        } else {
+            show(data.error || "Registration failed", "error");
+        }
+    }
+
+    function logout() {
+        sessionStorage.removeItem("user_id");
+        notesBox.classList.add("hidden");
+        loginBox.classList.remove("hidden");
+        document.getElementById("authHeader").classList.remove("hidden");
+        notesList.innerHTML = "";
+        show("Logged out successfully");
+    }
+
+    async function addNote() {
+        const user_id = sessionStorage.getItem("user_id");
+        if(!noteTitle.value || !noteContent.value) return show("Please fill all fields", "error");
+
+        const res = await fetch(`${BASE}?action=add_note`, {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify({
+                user_id,
+                title: noteTitle.value,
+                content: noteContent.value
+            })
+        });
+
+        const data = await res.json();
+        show(data.message || data.error);
+        noteTitle.value = "";
+        noteContent.value = "";
+        loadNotes();
+    }
+
+    async function loadNotes() {
+        const user_id = sessionStorage.getItem("user_id");
+        const res = await fetch(`${BASE}?action=get_notes&user_id=${user_id}`);
+        const data = await res.json();
+
+        if(data.length === 0) {
+            notesList.innerHTML = "<p style='text-align:center; color:#888;'>No notes found.</p>";
+            return;
+        }
+
+        notesList.innerHTML = data.map(n => `
+            <div class="card">
+                <b style="color:var(--primary);">${n.title}</b>
+                <p style="margin-bottom:0; font-size: 14px;">${n.content}</p>
+            </div>
+        `).join("");
+    }
+</script>
+
+</body>
+</html>
